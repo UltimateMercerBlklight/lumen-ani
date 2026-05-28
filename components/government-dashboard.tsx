@@ -31,6 +31,7 @@ export function GovernmentDashboard({
   const sectionMap: Record<string, string> = {
     classified: "sigiloso",
     profiles: "individuos",
+    individuals: "individuos",
     missions: "missoes",
     incidents: "incidentes",
   };
