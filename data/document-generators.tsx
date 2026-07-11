@@ -1,6 +1,4 @@
-import type { Individual, DocumentContent } from "@/utils/government-data";
-import { DocumentLink } from "@/components/document-link";
-import { DocumentPreview } from "@/components/document-preview";
+import type { Individual, DocumentContent, DocumentContentPart } from "@/utils/government-data";
 import { RedactedText } from "@/components/redacted-text";
 /**
  * GERADORES DE CONTEÚDO DE DOCUMENTOS
@@ -12,6 +10,7 @@ import { RedactedText } from "@/components/redacted-text";
  * 2. A chave deve corresponder ao 'id' do documento em data/individuals.ts
  * 3. Retorne um objeto com as propriedades: title, classification, department, date, signedBy, content
  * 4. Use os dados do objeto 'individual' (individual.age, individual.birthDate, etc.)
+ * 5. Se o documento tiver 'parts', gere um array de DocumentContentPart
  *
  * Você pode usar o componente RedactedText para censurar informações:
  * <RedactedText redacted>TEXTO CENSURADO</RedactedText>
@@ -29,15 +28,36 @@ export const generateIndividualDocuments = (
   if (individual.layoutComponent) {
     const LayoutComponent = individual.layoutComponent;
 
-    return individual.documents.map((doc) => ({
-      title: `${doc.name}: ${individualName}`,
-      classification: "CONFIDENCIAL",
-      department:
-        individual.department || "DEPARTAMENTO DE REGISTROS E ARQUIVOS",
-      date: "2024.03.15",
-      signedBy: "Sistema de Documentação Automatizado",
-      content: <LayoutComponent individual={individual} documentId={doc.id} />,
-    }));
+    return individual.documents.map((doc) => {
+      // Se o documento tem parts, gera as parts
+      if (doc.parts && doc.parts.length > 0) {
+        const parts: DocumentContentPart[] = doc.parts.map((part) => ({
+          id: part.id,
+          title: part.name,
+          content: <LayoutComponent individual={individual} documentId={doc.id} partId={part.id} />,
+        }));
+
+        return {
+          title: `${doc.name}: ${individualName}`,
+          classification: "CONFIDENCIAL",
+          department: individual.department || "DEPARTAMENTO DE REGISTROS E ARQUIVOS",
+          date: "2024.03.15",
+          signedBy: "Sistema de Documentação Automatizado",
+          content: <LayoutComponent individual={individual} documentId={doc.id} />,
+          parts,
+        };
+      }
+
+      // Documento simples sem parts
+      return {
+        title: `${doc.name}: ${individualName}`,
+        classification: "CONFIDENCIAL",
+        department: individual.department || "DEPARTAMENTO DE REGISTROS E ARQUIVOS",
+        date: "2024.03.15",
+        signedBy: "Sistema de Documentação Automatizado",
+        content: <LayoutComponent individual={individual} documentId={doc.id} />,
+      };
+    });
   }
 
   const documentGenerators: Record<string, DocumentContent> = {

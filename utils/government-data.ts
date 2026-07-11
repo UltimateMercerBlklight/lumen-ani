@@ -1,9 +1,16 @@
 import type React from "react";
 // Tipos para os dados governamentais
 
+export interface DocumentPart {
+  id: string;
+  name: string;
+}
+
 export interface Document {
   id: string;
   name: string;
+  // Batch: se definido, o documento tem múltiplas partes com navegação vertical
+  parts?: DocumentPart[];
 }
 
 export interface Individual {
@@ -37,6 +44,7 @@ export interface Individual {
   layoutComponent?: React.ComponentType<{
     individual: Individual;
     documentId: string;
+    partId?: string;
   }>;
 }
 
@@ -60,6 +68,12 @@ export interface Incident {
   date: string;
 }
 
+export interface DocumentContentPart {
+  id: string;
+  title: string;
+  content: React.ReactNode;
+}
+
 export interface DocumentContent {
   title: string;
   classification: string;
@@ -67,4 +81,6 @@ export interface DocumentContent {
   date: string;
   signedBy: string;
   content: React.ReactNode;
+  // Batch: se definido, o documento tem múltiplas partes
+  parts?: DocumentContentPart[];
 }

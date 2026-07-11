@@ -87,7 +87,16 @@ export const individuals: Individual[] = [
     layoutComponent: KendraConnorsLayout,
     documents: [
       { id: "profile", name: "Perfil" },
-      { id: "school-final-evaluation", name: "Avaliação Final Escolar" },
+      { 
+        id: "school-final-evaluation", 
+        name: "Avaliação Final Escolar",
+        parts: [
+          { id: "part-1", name: "Semestre 1" },
+          { id: "part-2", name: "Semestre 2" },
+          { id: "part-3", name: "Avaliação Final" },
+        ]
+      },
+      { id: "medical-records", name: "Registros Médicos" },
       // { id: "permit-card", name: "Permissões" },
     ],
   },

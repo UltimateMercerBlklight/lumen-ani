@@ -2,8 +2,8 @@
 
 import { useState, useRef, useCallback } from "react";
 import { FileLoading } from "@/components/file-loading";
-import { DocumentNavigator } from "@/components/document-navigator";
-import { FolderOpen, Folder } from "lucide-react";
+import { DocumentBatchNavigator } from "@/components/document-batch-navigator";
+import { FolderOpen, Folder, FileText } from "lucide-react";
 import { individuals } from "@/data/individuals";
 import { generateIndividualDocuments } from "@/data/document-generators";
 import { IndividualsNavigationProvider } from "./contexts/individual-contenxt";
@@ -16,11 +16,11 @@ export function IndividualsSection({
   onCloseMobileSidebar,
 }: IndividualsSectionProps) {
   const [selectedFile, setSelectedFile] = useState<string | null>(null);
-  const [selectedIndividual, setSelectedIndividual] = useState<string | null>(
-    null
-  );
+  const [selectedIndividual, setSelectedIndividual] = useState<string | null>(null);
   const [isLoadingFile, setIsLoadingFile] = useState(false);
   const [expandedItems, setExpandedItems] = useState<Set<string>>(new Set());
+  // Track which individuals have already been loaded (to fix the loading bug)
+  const [loadedIndividuals, setLoadedIndividuals] = useState<Set<string>>(new Set());
 
   const loadingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -35,26 +35,41 @@ export function IndividualsSection({
   };
 
   const handleLoadingComplete = useCallback(() => {
-    console.log("[v0] Loading complete, hiding loading screen");
+    if (selectedIndividual) {
+      // Mark this individual as loaded
+      setLoadedIndividuals(prev => new Set(prev).add(selectedIndividual));
+    }
     setIsLoadingFile(false);
-  }, []);
+  }, [selectedIndividual]);
 
   const handleIndividualDocumentClick = (
     individualName: string,
     docId: string
   ) => {
-    console.log("[v0] Clicking individual document:", individualName, docId);
-
     if (loadingTimeoutRef.current) {
       clearTimeout(loadingTimeoutRef.current);
     }
 
     const newFileName = `${individualName}-${docId}`;
-    console.log("[v0] Setting file to:", newFileName);
+    
+    // Check if we're switching to a different individual or staying on the same one
+    const isSameIndividual = individualName === selectedIndividual;
+    const isIndividualAlreadyLoaded = loadedIndividuals.has(individualName);
 
     setSelectedFile(newFileName);
     setSelectedIndividual(individualName);
-    setIsLoadingFile(true);
+    
+    // Only show loading if:
+    // 1. It's a different individual AND they haven't been loaded before
+    // OR
+    // 2. There's no current selection (first load)
+    if (!isSameIndividual && !isIndividualAlreadyLoaded) {
+      setIsLoadingFile(true);
+    } else if (!selectedIndividual) {
+      // First ever selection
+      setIsLoadingFile(true);
+    }
+    // If same individual or already loaded, skip loading animation
 
     onCloseMobileSidebar?.();
   };
@@ -65,66 +80,62 @@ export function IndividualsSection({
         <div className="text-xs font-bold text-muted-foreground mb-2 px-2">
           INDIVÍDUOS:
         </div>
-        {individuals.map((individual) => (
-          <div key={individual.knownAs ? individual.knownAs : individual.name}>
-            <button
-              onClick={() =>
-                toggleExpanded(
-                  individual.knownAs ? individual.knownAs : individual.name
-                )
-              }
-              className="w-full text-left px-2 py-2 text-xs font-mono border border-foreground bg-background hover:bg-muted transition-colors flex items-center justify-between"
-            >
-              <span className="truncate uppercase">
-                {individual.knownAs ? individual.knownAs : individual.name}
-              </span>
-              {expandedItems.has(
-                individual.knownAs ? individual.knownAs : individual.name
-              ) ? (
-                <FolderOpen className="w-4 h-4 shrink-0" />
-              ) : (
-                <Folder className="w-4 h-4 shrink-0" />
+        {individuals.map((individual) => {
+          const displayName = individual.knownAs || individual.name;
+          return (
+            <div key={displayName}>
+              <button
+                onClick={() => toggleExpanded(displayName)}
+                className="w-full text-left px-2 py-2 text-xs font-mono border border-foreground bg-background hover:bg-muted transition-colors flex items-center justify-between"
+              >
+                <span className="truncate uppercase">{displayName}</span>
+                {expandedItems.has(displayName) ? (
+                  <FolderOpen className="w-4 h-4 shrink-0" />
+                ) : (
+                  <Folder className="w-4 h-4 shrink-0" />
+                )}
+              </button>
+              {expandedItems.has(displayName) && (
+                <div className="ml-4 space-y-1 mt-1">
+                  {individual.documents.map((doc) => {
+                    const isCurrentDoc = selectedFile === `${displayName}-${doc.id}`;
+                    const hasParts = doc.parts && doc.parts.length > 0;
+                    
+                    return (
+                      <button
+                        key={doc.id}
+                        onClick={() => handleIndividualDocumentClick(displayName, doc.id)}
+                        className={`w-full text-left px-2 py-1.5 text-xs font-mono border border-foreground transition-colors flex items-center gap-2 uppercase ${
+                          isCurrentDoc 
+                            ? "bg-foreground text-background" 
+                            : "bg-background hover:bg-muted"
+                        }`}
+                      >
+                        {hasParts ? (
+                          <FileText className="w-3 h-3 shrink-0" />
+                        ) : (
+                          <span>→</span>
+                        )}
+                        <span className="flex-1">{doc.name}</span>
+                        {hasParts && (
+                          <span className="text-[10px] opacity-60">
+                            [{doc.parts!.length}]
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
               )}
-            </button>
-            {expandedItems.has(
-              individual.knownAs ? individual.knownAs : individual.name
-            ) && (
-              <div className="ml-4 space-y-1 mt-1">
-                {individual.documents.map((doc) => (
-                  <button
-                    key={doc.id}
-                    onClick={() => {
-                      console.log(
-                        "[v0] Document clicked:",
-                        doc.name,
-                        doc.id,
-                        individual.knownAs
-                          ? individual.knownAs
-                          : individual.name
-                      );
-                      handleIndividualDocumentClick(
-                        individual.knownAs
-                          ? individual.knownAs
-                          : individual.name,
-                        doc.id
-                      );
-                    }}
-                    className="w-full text-left px-2 py-1.5 text-xs font-mono border border-foreground bg-background hover:bg-muted transition-colors flex items-center gap-2 uppercase"
-                  >
-                    → {doc.name}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        ))}
+            </div>
+          );
+        })}
       </div>
     );
   };
 
   const renderContent = () => {
     if (isLoadingFile) {
-      console.log("[v0] Rendering FileLoading for:", selectedFile);
       return (
         <FileLoading
           key={selectedFile}
@@ -135,12 +146,6 @@ export function IndividualsSection({
     }
 
     if (selectedIndividual && selectedFile) {
-      console.log(
-        "[v0] Rendering DocumentNavigator for:",
-        selectedIndividual,
-        selectedFile
-      );
-
       const documentId = selectedFile.replace(`${selectedIndividual}-`, "");
       const individual = individuals.find(
         (ind) => (ind.knownAs || ind.name) === selectedIndividual
@@ -148,18 +153,11 @@ export function IndividualsSection({
       const initialIndex =
         individual?.documents.findIndex((doc) => doc.id === documentId) ?? 0;
 
-      console.log(
-        "[v0] Document ID:",
-        documentId,
-        "Initial Index:",
-        initialIndex
-      );
-
       return (
         <IndividualsNavigationProvider
           onNavigate={handleIndividualDocumentClick}
         >
-          <DocumentNavigator
+          <DocumentBatchNavigator
             documents={generateIndividualDocuments(
               selectedIndividual,
               individuals
