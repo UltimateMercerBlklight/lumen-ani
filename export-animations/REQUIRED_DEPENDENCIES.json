@@ -1,0 +1,7 @@
+{
+  "_comment": "Instale estas dependências no projeto de destino: npm install framer-motion lucide-react",
+  "dependencies": {
+    "framer-motion": "^11.0.0",
+    "lucide-react": "latest"
+  }
+}
